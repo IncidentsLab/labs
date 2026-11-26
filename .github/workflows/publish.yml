@@ -38,16 +38,16 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: YehudaBriskman/incidentlab
           ref: ${{ inputs.site_ref }}
           path: site
       - id: tag
         run: echo "tag=$(git -C site rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -69,29 +69,31 @@ jobs:
       matrix:
         case: [ghost-in-the-network, 3am-outage, kubernetes-crime-scene, the-insider-commit, who-deleted-prod]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: YehudaBriskman/incidentlab
           ref: ${{ inputs.site_ref }}
           path: site
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
       - name: System tools and git identity (the generators build git repos)
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends zip gawk
+          command -v zip > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends zip; }
           git config --global user.name "IncidentLab CI"
           git config --global user.email "ci@incidentlab.invalid"
           git config --global init.defaultBranch main
-      - name: Build the evidence (no site)
+      # Only generators, answer keys and evidence zips (8 s): the full build, with solvers and every command
+      # check, already runs in the site repo's CI on the same commit.
+      - name: Build the evidence
         working-directory: site
-        run: ./scripts/build-all.sh --no-site
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+        run: ./scripts/build-all.sh --evidence-only
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
